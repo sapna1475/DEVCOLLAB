@@ -1,0 +1,90 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+
+/* ─────────────────────────────────────────────
+   THEME TOKENS
+   Light theme is default (:root)
+   Dark theme overrides via .dark class on <html>
+   Toggling theme = toggling this one class, nothing else
+   ───────────────────────────────────────────── */
+:root {
+  --bg: #ffffff;
+  --bg-subtle: #fafafa;
+  --panel: #f4f4f5;
+  --border: #e4e4e7;
+  --text: #18181b;
+  --text-muted: #71717a;
+  --accent: #2563eb;
+  --danger: #dc2626;
+}
+
+.dark {
+  --bg: #18181b;
+  --bg-subtle: #1f1f23;
+  --panel: #27272a;
+  --border: #313135;
+  --text: #e4e4e7;
+  --text-muted: #a1a1aa;
+  --accent: #3b82f6;
+  --danger: #dc2626;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px; /* dev tools run smaller text than marketing sites */
+  line-height: 1.5;
+}
+
+/* Every hover/focus transition is fast and quiet — no flashy animation */
+button, a, input, textarea, select {
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+/* Visible keyboard focus — required for accessibility, often skipped */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Scrollbar matches the panel/border tokens instead of browser default */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-subtle);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Respect users who've asked for reduced motion at the OS level */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
