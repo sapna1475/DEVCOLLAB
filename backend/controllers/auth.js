@@ -95,6 +95,7 @@ export const register = async (req, res) => {
       const messages = Object.values(error.errors).map((e) => e.message);
       return res.status(400).json({ message: messages.join(", ") });
     }
+    console.error("REGISTER ERROR:", error);
     res.status(500).json({ message: "Server error during registration" });
   }
 };

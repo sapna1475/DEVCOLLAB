@@ -41,6 +41,7 @@ export const createRoom = async (req, res) => {
 
     res.status(201).json({ success: true, room });
   } catch (error) {
+    console.error("CREATE ROOM ERROR:", error);
     res.status(500).json({ message: "Server error creating room" });
   }
 };

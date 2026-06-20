@@ -1,24 +1,11 @@
-import Razorpay from "razorpay";
-import crypto from "crypto";
 import Payment from "../models/Payment.js";
 import User from "../models/User.js";
-
-// ─────────────────────────────────────────────
-// Initialize Razorpay client with API credentials
-// This instance is used for all Razorpay API calls
-// Key ID and Secret come from Razorpay dashboard
-// ─────────────────────────────────────────────
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET,
-});
-
-// Pricing config in paise (₹1 = 100 paise)
-// Stored here so it's easy to update without touching controller logic
-const PLANS = {
-  monthly: { amount: 49900, duration: 30 },  // ₹499 for 30 days
-  yearly:  { amount: 99900, duration: 365 }, // ₹999 for 365 days
-};
+import {
+  createRazorpayOrder,
+  verifyRazorpaySignature,
+  calculatePremiumExpiry,
+  PLANS,
+} from "../services/razorpayService.js";
 
 // ─────────────────────────────────────────────
 // @route   POST /api/payment/create-order
@@ -30,43 +17,29 @@ export const createOrder = async (req, res) => {
   try {
     const { plan } = req.body;
 
-    // Validate plan type
     if (!PLANS[plan]) {
       return res.status(400).json({ message: "Invalid plan. Choose monthly or yearly." });
     }
 
-    const { amount, duration } = PLANS[plan];
+    // Delegate to service — cleaner than calling Razorpay directly in controller
+    const razorpayOrder = await createRazorpayOrder(plan, req.user._id);
 
-    // Create order on Razorpay — this registers the payment intent with Razorpay
-    const razorpayOrder = await razorpay.orders.create({
-      amount,          // in paise
-      currency: "INR",
-      receipt: `receipt_${req.user._id}_${Date.now()}`, // unique receipt ID
-      notes: {
-        userId: req.user._id.toString(),
-        plan,
-      },
-    });
-
-    // Save the order to our DB with status "created"
-    // We'll update it to "paid" after verification
-    const payment = await Payment.create({
+    // Save order to our DB
+    await Payment.create({
       user: req.user._id,
       razorpayOrderId: razorpayOrder.id,
-      amount,
+      amount: PLANS[plan].amount,
       plan,
-      premiumDuration: duration,
+      premiumDuration: PLANS[plan].duration,
       status: "created",
     });
 
-    // Send order details to frontend
-    // Frontend uses razorpayOrderId + key_id to open the Razorpay checkout
     res.status(201).json({
       success: true,
       orderId: razorpayOrder.id,
-      amount,
+      amount: PLANS[plan].amount,
       currency: "INR",
-      keyId: process.env.RAZORPAY_KEY_ID, // frontend needs this for checkout modal
+      keyId: process.env.RAZORPAY_KEY_ID,
       plan,
     });
   } catch (error) {
@@ -86,47 +59,40 @@ export const verifyPayment = async (req, res) => {
   try {
     const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
 
-    // ── SIGNATURE VERIFICATION ──
-    // Razorpay signs the payment using HMAC-SHA256
-    // We recreate the signature and compare it to what Razorpay sent
-    // If they match → payment is genuine. If not → someone tampered with it.
-    const body = razorpayOrderId + "|" + razorpayPaymentId;
-    const expectedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(body)
-      .digest("hex");
+    // Delegate signature verification to service
+    // timingSafeEqual used internally — safe against timing attacks
+    const isValid = verifyRazorpaySignature(
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature
+    );
 
-    if (expectedSignature !== razorpaySignature) {
-      // Mark payment as failed in DB
-      await Payment.findOneAndUpdate(
-        { razorpayOrderId },
-        { status: "failed" }
-      );
+    if (!isValid) {
+      await Payment.findOneAndUpdate({ razorpayOrderId }, { status: "failed" });
       return res.status(400).json({ message: "Payment verification failed" });
     }
 
-    // ── PAYMENT IS GENUINE ──
-    // Find the payment record we created in createOrder
+    // Fetch and update payment record
     const payment = await Payment.findOne({ razorpayOrderId });
-
     if (!payment) {
       return res.status(404).json({ message: "Payment record not found" });
     }
 
-    // Update payment document with all IDs and mark as paid
     payment.razorpayPaymentId = razorpayPaymentId;
     payment.razorpaySignature = razorpaySignature;
     payment.status = "paid";
     await payment.save();
 
-    // ── ACTIVATE PREMIUM ──
-    // Calculate when premium expires based on plan duration
-    const premiumExpiresAt = new Date();
-    premiumExpiresAt.setDate(
-      premiumExpiresAt.getDate() + payment.premiumDuration // add 30 or 365 days
+    // Fetch user to check if already premium (for extension logic)
+    const user = await User.findById(payment.user);
+
+    // Service handles extension vs fresh start correctly
+    const premiumExpiresAt = calculatePremiumExpiry(
+      user.premiumExpiresAt,
+      payment.plan
     );
 
-    // Update user to premium
+    // Activate premium
     await User.findByIdAndUpdate(payment.user, {
       isPremium: true,
       premiumExpiresAt,

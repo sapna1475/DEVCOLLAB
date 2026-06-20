@@ -125,7 +125,7 @@ roomSchema.pre("save", function (next) {
     // .toUpperCase() makes it "4FZYO82M"
     this.inviteCode = Math.random().toString(36).substring(2, 10).toUpperCase();
   }
-  next();
+ 
 });
 
 // ─────────────────────────────────────────────

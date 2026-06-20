@@ -1,9 +1,12 @@
+import dotenv from "dotenv";
+// Load environment variables from .env file into process.env
+dotenv.config();
+
 import express from "express";
 import http from "http";
 import { Server } from "socket.io";
 import cors from "cors";
 import helmet from "helmet";
-import dotenv from "dotenv";
 import { connectDB } from "./config/db.js";
 import authRoutes from "./routes/auth.js";
 import roomRoutes from "./routes/room.js";
@@ -11,9 +14,6 @@ import codeRoutes from "./routes/code.js";
 import paymentRoutes from "./routes/payment.js";
 import { rateLimiter } from "./middleware/rateLimiter.js";
 import { initSocket } from "./socket/socketHandler.js";
-
-// Load environment variables from .env file into process.env
-dotenv.config();
 
 const app = express();
 
@@ -111,7 +111,7 @@ const PORT = process.env.PORT || 5000;
 
 connectDB().then(() => {
   httpServer.listen(PORT, () => {
-    console.log(`🚀 Server running on port ${PORT} in ${process.env.NODE_ENV} mode`);
+    console.log(` Server running on port ${PORT} in ${process.env.NODE_ENV} mode`);
   });
 });
 

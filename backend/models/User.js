@@ -80,14 +80,14 @@ const userSchema = new mongoose.Schema(
 // Only hashes if the password field was actually modified
 // This prevents double-hashing on unrelated updates (e.g. updating avatar)
 // ─────────────────────────────────────────────
-userSchema.pre("save", async function (next) {
+userSchema.pre("save", async function () {
   // "this" refers to the current user document being saved
-  if (!this.isModified("password")) return next();
+  if (!this.isModified("password")) return ;
 
   // bcrypt salt rounds = 12 (higher = more secure but slower)
   // 12 is a good production balance between speed and security
   this.password = await bcrypt.hash(this.password, 12);
-  next();
+ 
 });
 
 // ─────────────────────────────────────────────
